@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101615">
+  <title>{% block title %}SecureWeb{% endblock %} · SecureWeb</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">S</span><span>Secure<span class="brand-light">Web</span><small>APPLICATION WEB SÉCURISÉE</small></span></a>
+      <div class="workspace-label">APPLICATION WEB</div>
+      <nav class="main-nav">
+        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}"><span class="nav-icon">⌂</span>Vue d’ensemble</a>
+        {% if current_user %}
+        <a class="nav-link {% if request.endpoint == 'notes' %}active{% endif %}" href="{{ url_for('notes') }}"><span class="nav-icon">▤</span>Mes notes</a>
+        <a class="nav-link {% if request.endpoint == 'comments' %}active{% endif %}" href="{{ url_for('comments') }}"><span class="nav-icon">◌</span>Commentaires</a>
+        <a class="nav-link {% if request.endpoint == 'search' %}active{% endif %}" href="{{ url_for('search') }}"><span class="nav-icon">⌕</span>Recherche</a>
+        <a class="nav-link {% if request.endpoint == 'account' %}active{% endif %}" href="{{ url_for('account') }}"><span class="nav-icon">⚙</span>Mon compte</a>
+        {% if current_user.role == 'admin' %}
+        <a class="nav-link {% if request.endpoint in ['admin', 'admin_users', 'admin_update_user', 'admin_reset_password', 'admin_delete_user'] %}active{% endif %}" href="{{ url_for('admin') }}"><span class="nav-icon">▦</span>Administration</a>
+        <a class="nav-link {% if request.endpoint == 'admin_users' %}active{% endif %}" href="{{ url_for('admin_users') }}"><span class="nav-icon">♙</span>Gestion des utilisateurs</a>
+        <a class="nav-link {% if request.endpoint == 'admin_security' %}active{% endif %}" href="{{ url_for('admin_security') }}"><span class="nav-icon">⛨</span>Stratégies de défense</a>
+        {% endif %}
+        {% else %}<a class="nav-link" href="{{ url_for('login') }}"><span class="nav-icon">↗</span>Se connecter</a>{% endif %}
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="lab-status"><span class="status-dot"></span><span><b>Application active</b><small>127.0.0.1 · HTTP</small></span></div>
+        <div class="sidebar-user">
+          <div class="avatar">{{ current_user.username[0]|upper if current_user else 'L' }}</div>
+          <div class="user-label"><b>{{ current_user.username if current_user else 'Session locale' }}</b><small>{{ current_user.role if current_user else 'Environnement de test' }}</small></div>
+          {% if current_user %}<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="logout" title="Déconnexion" aria-label="Déconnexion">↗</button></form>{% endif %}
+        </div>
+      </div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar"><div class="breadcrumbs">SecureWeb <span>/</span> <b>{% block breadcrumb %}Vue d’ensemble{% endblock %}</b></div><div class="top-actions"><span class="local-pill"><i></i> LOCAL UNIQUEMENT</span><span class="profile-pill {{ 'secure' if protected else 'vulnerable' }}">{{ profile }}</span></div></header>
+      <div class="page-content">{% block content %}{% endblock %}</div>
+      <footer class="footer"><span>WebSecLab <b>·</b> application autonome</span><span>Données locales · Exécution autonome</span></footer>
+    </main>
+  </div>
+</body>
+</html>

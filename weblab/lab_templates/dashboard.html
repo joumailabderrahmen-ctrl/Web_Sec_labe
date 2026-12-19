@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab · Campagnes de sécurité</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='terminal.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar"><a class="brand" href="/"><span class="brand-mark">L</span><span>SECURITY <b>LAB</b><small>OUTIL DE TEST HTTP LOCAL</small></span></a><span class="local"><i></i> LAB INDÉPENDANT</span></header>
+    <section class="intro"><span class="eyebrow">CAMPAGNES DE SÉCURITÉ</span><h1>Mesurez les<br><em>défenses Web.</em></h1><p>Le Lab envoie des requêtes HTTP à une application locale, analyse les réponses et conserve un rapport. Il ne lit ni ne modifie directement la base de la cible.</p></section>
+    <section class="grid">
+      <article class="panel launch">
+        <div class="panel-title"><div><span class="eyebrow">NOUVELLE CAMPAGNE</span><h2>Cible locale</h2></div><span class="number">01</span></div>
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+        <form id="campaign-form" method="post" action="{{ url_for('launch_campaign') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="target">Adresse de l’application à tester</label>
+          <input id="target" name="target" type="url" value="{{ default_target }}" placeholder="http://127.0.0.1:8765" required>
+          <div class="credentials"><div><label for="username">Compte utilisateur de test</label><input id="username" name="username" value="alice" autocomplete="username" required></div><div><label for="password">Mot de passe de ce compte</label><input id="password" name="password" type="password" value="alice123" autocomplete="current-password" required></div></div>
+          <p class="hint">Pour limiter les tests à ton ordinateur, seules les adresses localhost sont acceptées.</p>
+          <div class="scenario-box"><b>La campagne vérifie</b><span>Connexion et tentatives répétées</span><span>Injection SQL dans la connexion</span><span>Affichage de contenu HTML (XSS)</span><span>Protection CSRF et accès aux notes</span><span>Révocation de session et usage normal</span></div>
+          <div class="notice"><b>À savoir</b><span>La campagne peut laisser des commentaires de test (XSS, CSRF si autorisé, et parcours normal). Configure les défenses dans SecureWeb avant de lancer la campagne ; le Lab n’en change pas les réglages.</span></div>
+          <button class="button" id="launch-button" type="submit">Lancer la campagne <span>↗</span></button>
+        </form>
+      </article>
+      <article class="panel history">
+        <div class="panel-title"><div><span class="eyebrow">HISTORIQUE</span><h2>Rapports récents</h2></div><span class="number">{{ reports|length }}</span></div>
+        {% if reports %}<div class="report-list">{% for item in reports %}<a class="report-row" href="{{ url_for('report_detail', report_name=item.name) }}"><span class="report-icon">▤</span><span class="report-copy"><b>{{ item.stem.replace('_', ' ') }}</b><small>{{ item.stat().st_mtime|int|datetimeformat }}</small></span><span class="arrow">↗</span></a>{% endfor %}</div>
+        {% else %}<div class="empty"><span>▤</span><b>Aucun rapport pour l’instant</b><p>Lance une campagne pour afficher ici ses résultats.</p></div>{% endif %}
+      </article>
+    </section>
+    <section class="terminal-panel" aria-label="Console de campagne">
+      <div class="terminal-head"><div><span class="terminal-lights"><i></i><i></i><i></i></span><b>security-lab — console</b></div><span class="terminal-state" id="terminal-state">EN ATTENTE</span></div>
+      <pre class="terminal-log" id="terminal-log" role="log" aria-live="polite"><span class="terminal-muted">Prêt. Démarre SecureWeb, configure ses défenses, puis lance une campagne ci-dessus.</span>
+<span class="terminal-prompt">lab@local:~$</span> <span class="terminal-muted">les requêtes, réponses et verdicts s’afficheront ici en direct</span></pre>
+      <div class="terminal-result" id="terminal-result"></div>
+    </section>
+    <footer><span>Le Lab et SecureWeb sont deux applications distinctes.</span><span>Interface locale · 127.0.0.1:8770</span></footer>
+  </main>
+  <script>
+    const form = document.getElementById('campaign-form');
+    const button = document.getElementById('launch-button');
+    const log = document.getElementById('terminal-log');
+    const state = document.getElementById('terminal-state');
+    const result = document.getElementById('terminal-result');
+    function line(text, kind='') {
+      const span = document.createElement('span');
+      span.className = `console-line ${kind}`;
+      span.textContent = text;
+      log.appendChild(span);
+      log.appendChild(document.createTextNode('\n'));
+      log.scrollTop = log.scrollHeight;
+    }
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      result.replaceChildren();
+      log.replaceChildren();
+      state.textContent = 'DÉMARRAGE';
+      state.classList.add('running');
+      button.disabled = true;
+      line('Initialisation de la campagne…', 'console-accent');
+      try {
+        const response = await fetch(form.action, {method: 'POST', body: new FormData(form)});
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          if (response.redirected) throw new Error('Le serveur du Lab n’a pas été redémarré après la mise à jour. Ferme sa fenêtre, puis relance start_lab.bat.');
+          throw new Error(`Réponse inattendue du serveur (HTTP ${response.status}).`);
+        }
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Erreur HTTP ${response.status}`);
+        state.textContent = 'EN COURS';
+        const stream = new EventSource(data.stream_url);
+        stream.onmessage = (message) => {
+          const entry = JSON.parse(message.data);
+          if (entry.type === 'line') line(entry.text);
+          if (entry.type === 'done') {
+            line(entry.message, 'console-success');
+            const link = document.createElement('a');
+            link.href = entry.report_url;
+            link.className = 'terminal-report-link';
+            link.textContent = 'Ouvrir le rapport complet ↗';
+            result.appendChild(link);
+            state.textContent = 'TERMINÉ';
+            state.classList.remove('running');
+            button.disabled = false;
+            stream.close();
+          }
+          if (entry.type === 'error') {
+            line(`ERREUR · ${entry.message}`, 'console-error');
+            state.textContent = 'ERREUR';
+            state.classList.remove('running');
+            button.disabled = false;
+            stream.close();
+          }
+        };
+        stream.onerror = () => {
+          line('Flux interrompu. Recharge la page pour réessayer.', 'console-error');
+          state.textContent = 'DÉCONNECTÉ';
+          state.classList.remove('running');
+          button.disabled = false;
+          stream.close();
+        };
+      } catch (error) {
+        line(`ERREUR · ${error.message}`, 'console-error');
+        state.textContent = 'ERREUR';
+        state.classList.remove('running');
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

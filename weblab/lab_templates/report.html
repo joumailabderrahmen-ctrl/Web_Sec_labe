@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapport · Lab</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='terminal.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='performance.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='report-detail.css') }}">
+</head>
+<body><main class="shell">
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">L</span><span>SECURITY <b>LAB</b><small>RAPPORT DE CAMPAGNE</small></span></a>
+    <div class="report-actions"><a class="back" href="/">← Tableau de bord</a><a class="pdf-button" href="{{ url_for('report_pdf', report_name=report_name) }}">Exporter en PDF ↓</a></div>
+  </header>
+  <section class="intro compact"><span class="eyebrow">RAPPORT ENREGISTRÉ</span><h1>Résultats de la<br><em>campagne.</em></h1><p>Cible : <code>{{ report.base_url }}</code><br>{{ report.timestamp_utc }}</p></section>
+  <section class="metrics">{% for key, label in [('TSA_percent','Attaques réussies'),('TB_percent','Attaques bloquées'),('TFP_percent','Requêtes légitimes bloquées')] %}<article class="metric"><span>{{ label }}</span><b>{{ report.metrics[key] if report.metrics[key] is not none else '—' }}{% if report.metrics[key] is not none %}%{% endif %}</b></article>{% endfor %}</section>
+  {% set duration = report.metrics.get('campaign_duration_ms') %}{% set latency_mean = report.metrics.get('http_latency_mean_ms') %}{% set latency_p50 = report.metrics.get('http_latency_p50_ms') %}{% set latency_p95 = report.metrics.get('http_latency_p95_ms') %}{% set latency_max = report.metrics.get('http_latency_max_ms') %}{% set request_rate = report.metrics.get('request_rate_per_second') %}{% set requests_total = report.metrics.get('requests_total') %}{% set response_bytes = report.metrics.get('response_bytes_total') %}
+  <section class="performance-block"><div class="performance-heading"><div><span class="eyebrow">MESURES HTTP</span><h2>Performance de la campagne</h2></div><span class="number">OBSERVÉE PAR LE LAB</span></div>
+    <div class="perf-grid">
+      <article class="metric"><span>Durée totale</span><b>{{ '%.2f'|format(duration) if duration is not none else '—' }}<small> ms</small></b></article>
+      <article class="metric"><span>Latence moyenne</span><b>{{ '%.2f'|format(latency_mean) if latency_mean is not none else '—' }}<small> ms</small></b></article>
+      <article class="metric"><span>Latence p50</span><b>{{ '%.2f'|format(latency_p50) if latency_p50 is not none else '—' }}<small> ms</small></b></article>
+      <article class="metric"><span>Latence p95</span><b>{{ '%.2f'|format(latency_p95) if latency_p95 is not none else '—' }}<small> ms</small></b></article>
+      <article class="metric"><span>Latence maximale</span><b>{{ '%.2f'|format(latency_max) if latency_max is not none else '—' }}<small> ms</small></b></article>
+      <article class="metric"><span>Débit moyen</span><b>{{ '%.2f'|format(request_rate) if request_rate is not none else '—' }}<small> req/s</small></b></article>
+      <article class="metric"><span>Requêtes émises</span><b>{{ requests_total if requests_total is not none else '—' }}</b></article>
+      <article class="metric"><span>Réponses reçues</span><b>{{ response_bytes if response_bytes is not none else '—' }}<small> octets</small></b></article>
+    </div>
+    <p class="fine-print">Latences mesurées côté Lab, aller-retour HTTP compris. Ces mesures ne représentent pas le CPU ni la mémoire de la cible.</p>
+  </section>
+
+  {% for item in report.results %}{% if item.mutation %}{% set mutation = item.mutation %}{% set source_key = mutation.source_note_id|string %}{% set target_key = mutation.target_note_id|string %}
+  <section class="mutation-block"><div class="performance-heading"><div><span class="eyebrow">TRACE DE MODIFICATION</span><h2>{{ item.scenario }}</h2></div><span class="restoration {{ 'restored' if mutation.restored else 'restore-failed' }}">{{ 'DONNÉES RESTAURÉES' if mutation.restored else 'RESTAURATION À VÉRIFIER' }}</span></div>
+    <p class="mutation-meta">Compte visé : <b>{{ mutation.target_user }}</b> · champ : <code>{{ mutation.target_field }}</code> · route : <code>POST /notes/{{ mutation.source_note_id }}/edit</code></p>
+    <p class="payload-label">Payload contrôlé envoyé :</p><pre class="payload"><code>{{ mutation.payload }}</code></pre>
+    <div class="table-wrap"><table class="state-table"><thead><tr><th>Enregistrement</th><th>Avant</th><th>Pendant la tentative</th><th>Après restauration</th></tr></thead><tbody>
+      <tr><td>Note source #{{ mutation.source_note_id }}</td><td>{{ mutation.before.get(source_key, '—') }}</td><td>{{ mutation.during.get(source_key, '—') }}</td><td>{{ mutation.after.get(source_key, '—') }}</td></tr>
+      <tr><td>Note cible #{{ mutation.target_note_id }}</td><td>{{ mutation.before.get(target_key, '—') }}</td><td>{{ mutation.during.get(target_key, '—') }}</td><td>{{ mutation.after.get(target_key, '—') }}</td></tr>
+    </tbody></table></div>
+    {% if mutation.restore_error %}<p class="restore-failed">Restauration : {{ mutation.restore_error }}</p>{% endif %}
+  </section>{% endif %}{% endfor %}
+
+  <section class="panel results"><div class="panel-title"><div><span class="eyebrow">DÉTAIL DES SCÉNARIOS</span><h2>Verdicts observés</h2></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Scénario</th><th>Verdict</th><th>Requêtes</th><th>Temps total</th><th>Latence moyenne</th><th>Latence p95</th><th>Réponse reçue</th><th>Preuve observée</th></tr></thead><tbody>{% for item in report.results %}<tr><td>{{ item.scenario }}</td><td><span class="verdict {{ 'ok' if item.verdict == 'bloqué' else 'bad' if item.verdict == 'réussi' else 'unknown' }}">{{ item.verdict }}</span></td><td>{{ item.requests }}</td><td>{{ '%.2f ms'|format(item.duration_ms) }}</td><td>{{ ('%.2f ms'|format(item.http_latency_mean_ms)) if item.http_latency_mean_ms is defined and item.http_latency_mean_ms is not none else '—' }}</td><td>{{ ('%.2f ms'|format(item.http_latency_p95_ms)) if item.http_latency_p95_ms is defined and item.http_latency_p95_ms is not none else '—' }}</td><td>{{ item.response_bytes if item.response_bytes is defined else '—' }} octets</td><td>{{ item.evidence }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="fine-print">« Bloqué » décrit le résultat visible côté HTTP. Le Lab n’accède pas aux journaux internes de la cible.</p>
+  </section>
+
+  <section class="trace-section"><div class="performance-heading"><div><span class="eyebrow">JOURNAL DE REQUÊTES</span><h2>Chronologie HTTP détaillée</h2></div><span class="number">HEURE UTC · CHEMIN · CODE · LATENCE</span></div>
+    {% for item in report.results %}{% if item.http_trace %}<details class="trace-details"><summary>{{ item.scenario }} · {{ item.http_trace|length }} requêtes</summary><div class="table-wrap"><table class="trace-table"><thead><tr><th>Horodatage UTC</th><th>Méthode</th><th>Chemin</th><th>HTTP</th><th>Latence</th><th>Octets</th><th>Contexte</th></tr></thead><tbody>{% for req in item.http_trace %}<tr><td>{{ req.timestamp_utc }}</td><td>{{ req.method }}</td><td><code>{{ req.path }}</code></td><td>{{ req.status if req.status is not none else 'Échec' }}</td><td>{{ '%.2f ms'|format(req.duration_ms) }}</td><td>{{ req.response_bytes }}</td><td>{{ req.note or item.scenario }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}{% endfor %}
+  </section>
+  <footer><a href="/">← Retour au Lab</a><span>{{ report_name }}</span></footer>
+</main></body></html>

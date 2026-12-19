@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Vue d’ensemble{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span>APPLICATION WEB SÉCURISÉE</div>
+    <h1>Votre espace,<br><em>vos données.</em></h1>
+    <p>Une application autonome avec comptes, notes privées, commentaires et réglages de sécurité administrables.</p>
+    <div class="hero-actions"><a class="button button-primary" href="{{ url_for('login') if not current_user else url_for('notes') }}">{{ 'Accéder à mon espace' if current_user else 'Se connecter' }} <span>↗</span></a>{% if current_user and current_user.role == 'admin' %}<a class="text-link" href="{{ url_for('admin_security') }}">Configurer les défenses <span>→</span></a>{% endif %}</div>
+  </div>
+  <div class="hero-visual" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="shield"><span>✓</span></div><span class="orbit-tag tag-top">HTTP</span><span class="orbit-tag tag-bottom">127.0.0.1</span><span class="spark spark-a">✳</span><span class="spark spark-b">✳</span></div>
+  <div class="hero-foot"><span><b class="pulse"></b>ENVIRONNEMENT ISOLÉ</span><span>FLASK <i>·</i> SQLITE <i>·</i> PYTHON</span></div>
+</section>
+<section class="section-heading"><div><div class="eyebrow muted">VOTRE APPLICATION</div><h2>État des protections</h2></div><span class="live-label"><i></i> SERVICE ACTIF</span></section>
+<section class="metrics-grid">
+  <article class="metric-card"><div class="metric-top"><span>APPLICATION</span><span class="metric-icon">◉</span></div><div class="metric-value">ACTIVE<span class="metric-caption">application autonome</span></div><div class="metric-bottom"><span class="text-green">● Service en ligne</span><span>{{ enabled_count }} protections activées</span></div></article>
+  <article class="metric-card"><div class="metric-top"><span>PROTECTIONS ACTIVES</span><span class="metric-icon">⛨</span></div><div class="metric-value">{{ '%02d'|format(enabled_count) }}<span class="metric-caption">sur 8 stratégies configurables</span></div><div class="mini-bars">{% for _ in range(8) %}<i style="opacity:{{ 1 if loop.index <= enabled_count else 0.16 }}"></i>{% endfor %}</div></article>
+  <article class="metric-card"><div class="metric-top"><span>COMPTES UTILISATEURS</span><span class="metric-icon">♙</span></div><div class="metric-value">{{ '%02d'|format(user_count) }}<span class="metric-caption">comptes dans votre application</span></div><div class="metric-bottom"><span class="text-green">Compte administrateur</span><span>Gestion intégrée</span></div></article>
+</section>
+<section class="section-heading protection-heading" id="protections"><div><div class="eyebrow muted">COUVERTURE DE SÉCURITÉ</div><h2>Protections évaluées</h2></div><span class="section-note">Chaque mécanisme peut être comparé isolément.</span></section>
+<section class="protection-grid">
+  {% for number, title, detail, family, key in protections %}<article class="protection-card"><div class="protection-number">{{ number }}</div><div class="protection-copy"><h3>{{ title }}</h3><p>{{ detail }}</p></div><span class="family-tag">{{ family }}</span><span class="protection-state {{ 'state-on' if security_flags[key] else 'state-off' }}">{{ 'ACTIF' if security_flags[key] else 'INACTIF' }}</span></article>{% endfor %}
+</section>
+{% if current_user and current_user.role == 'admin' %}<section class="callout"><div class="callout-symbol">⛨</div><div><b>Gérer les stratégies de défense</b><p>Active ou désactive les protections individuellement ou en groupe.</p></div><a class="button button-primary" href="{{ url_for('admin_security') }}">Paramètres de sécurité <span>↗</span></a></section>{% endif %}
+{% endblock %}

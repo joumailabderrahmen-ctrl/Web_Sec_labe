@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+target_app/weblab_*.sqlite3
+target_app/application.sqlite3
+target_app/security.log
+results/*.json
